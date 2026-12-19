@@ -161,6 +161,7 @@ pub const FLOCK_CMD_UNLOCK: u64 = 2;
 
 pub const CONSOLE_PATH: &str = "/devices/console";
 pub const CONSOLES_DIR_PREFIX: &str = "/devices/consoles/";
+pub const CONSOLE_LOG_PATH: &str = "/devices/console-log";
 
 // ---------- 系统标识 token（**只有系统契约**） ----------
 

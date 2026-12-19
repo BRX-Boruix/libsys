@@ -97,6 +97,8 @@ pub use io::{
     read_nonblocking_take,
     fd_flags, fd_set_flags, lseek,
     read_to_end, remove, rename, rmdir, stat, unlink, write,
+    // J-TOKEN-C（ADR-043 决策 2）：守护进程把 stdout 接到诊断通道（串口），不上屏幕。
+    attach_diagnostic_stdout,
 };
 // A2-6 / ADR-040 §3.5.1 G4：显式 ACE 通道的用户态封装与 wire 镜像。
 pub use io::{

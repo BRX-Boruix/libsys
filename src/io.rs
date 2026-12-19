@@ -474,6 +474,44 @@ pub fn close(fd: u64) -> Result<(), Error> {
 /// - `old_fd == new_fd` 时仅校验存在性，返回 new_fd。
 ///
 /// 返回 `new_fd`。管道端引用计数由内核同步维护，用户态无需关心。
+/// 把本进程的 stdout/stderr 接到**诊断通道（串口）**，不上 framebuffer 屏幕。
+///
+/// # 这是给谁用的
+///
+/// **守护进程**（`intel-hda` / `audiod` / `volumed` / `driverd` / `userd` 等）。
+/// 它们的周期心跳与诊断打印混进用户的 shell 会话，会把正在输入的命令行切断。
+/// 调用本函数之后：**串口照收（诊断不断链），屏幕不再被打断**。
+///
+/// # 依据（ADR-043 决策 2 / ADR-044 落地第三件 J-TOKEN-C）
+///
+/// 「非 owner 输出如何处置（缓冲/转日志/丢弃）」是**用户态策略**；本系统选
+/// **转日志**——丢弃会丢证据（S09：宁可多写一行，不可悄悄少写一行）。
+/// 内核不替任何进程做这个选择（决策 2a：拒绝隐式魔法），故由进程自己调。
+///
+/// # 实现（纯 POSIX 动词，零新 syscall）
+///
+/// `open(/devices/console-log, O_WRONLY)` → `dup2(fd,1)` → `dup2(fd,2)` → `close(fd)`。
+/// 节点本身是 vfs 的 `LogStdoutNode`，其 `write_at` 只下发到诊断 sink。
+///
+/// # 幂等性
+///
+/// 可以重复调用。中途失败时**如实返回 Err**（不假装接好了），调用方应把
+/// 它当作非致命错误处理并向原 stdout 报告一次——不能静默继续（那会让
+/// 调用方以为屏幕是干净的）。
+pub fn attach_diagnostic_stdout() -> Result<(), Error> {
+    let fd = open(
+        crate::abi_generated::CONSOLE_LOG_PATH,
+        OpenFlags::WRITE_ONLY,
+        Permissions::read_write(),
+    )?;
+    // dup2 到 1/2 任一失败：先关掉刚开的 fd 再如实返回（不留 fd 泄漏）。
+    let r1 = dup2(fd, 1).and_then(|_| dup2(fd, 2));
+    let closed = close(fd);
+    match (r1, closed) {
+        (Ok(_), _) => Ok(()),
+        (Err(e), _) => Err(e),
+    }
+}
 pub fn dup2(old_fd: u64, new_fd: u64) -> Result<u64, Error> {
     crate::syscall::call(SYS_STREAM_DUP, [old_fd, new_fd, 0, 0, 0, 0])
 }
