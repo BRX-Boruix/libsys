@@ -36,6 +36,7 @@ pub mod cmdline;
 pub mod env;
 // 3P4-2（ABI v2）：envp 之后追加 auxv 对（当前交付 AT_EXECFN = 可执行文件名）。
 pub mod auxv;
+pub mod argv;
 pub mod error;
 // I-EVENTS 阶段 2（ADR-047）：事件→字节转换层（keymap 上移用户态，ADR-045 决策 3）。
 pub mod event;
@@ -84,6 +85,7 @@ mod volume;
 // 入口参数块 mini-ABI 的用户态单点定义（docs/abi/syscall-abi.md §4）：
 // 整条命令行与拆词，不再由各程序各写一份。
 pub use cmdline::{MAX_CMDLINE_BYTES, Words, args, cmdline, split_words, words_into};
+pub use argv::{ARGV_MAX, DEFAULT_PROG_NAME, PosixArgv, PosixArgvIter, posix_argv};
 pub use env::{Env, MAX_ENV_COUNT, env, envp, var};
 pub use auxv::{AT_EXECFN, AT_NULL, MAX_AUXV_PAIRS, auxv, execfn};
 pub use error::Error;
