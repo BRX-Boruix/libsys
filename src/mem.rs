@@ -38,6 +38,25 @@ pub fn mmap_file(fd: u64, offset: u64, size: u64, prot: u64) -> Result<u64, Erro
     crate::syscall::call(SYS_MEMORY_MAP, [size, 0, offset, prot, fd, 0])
 }
 
+/// `mmap_fixed(addr, size, prot)`：在**指定地址**预留匿名按需分页区（A2-α）。
+///
+/// 编码：`a2 = (1 << 62) | addr`（bit62 = FIXED，低位地址掩码 `0x0000_FFFF_FFFF_F000`）。
+/// **为什么不用低位**：`a2` 的 bit0 是 `MEM_MAP_SHARED`，复用低位会让请求串进 shm 分支。
+///
+/// 页按需补（present=0），与 `mmap_prot` 同语义；区别只是地址由调用方给定。
+/// 与已有映射相交时内核如实 `NoSpace`，**绝不覆盖**。
+pub fn mmap_fixed(addr: u64, size: u64, prot: u64) -> Result<u64, Error> {
+    crate::syscall::call(SYS_MEMORY_MAP, [size, (1u64 << 62) | (addr & 0x0000_FFFF_FFFF_F000), 0, prot, 0, 0])
+}
+
+/// `mmap_file_fixed(fd, offset, size, prot, addr)`：文件映射到**指定地址**（A2-1）。
+///
+/// 只读：`prot` 含写位时内核如实 `NotSupported`（写语义需要 COW）。
+/// 帧归内核文件页缓存，跨映射共享；与已有映射相交时 `NoSpace`。
+pub fn mmap_file_fixed(fd: u64, offset: u64, size: u64, prot: u64, addr: u64) -> Result<u64, Error> {
+    crate::syscall::call(SYS_MEMORY_MAP, [size, (1u64 << 62) | (addr & 0x0000_FFFF_FFFF_F000), offset, prot, fd, 0])
+}
+
 /// `mmap_prot(size, prot)`：带权限的匿名映射（3P4-4）。
 ///
 /// W^X 由内核**单点**拒绝（写+执行同页 → InvalidParam）；本层不预检——让拒绝来自权威处，
