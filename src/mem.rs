@@ -23,6 +23,21 @@ pub fn mmap(size: u64) -> Result<u64, Error> {
     crate::syscall::call(SYS_MEMORY_MAP, [size, 0, 0, PROT_DEFAULT, 0, 0])
 }
 
+/// `mmap_file(fd, offset, size, prot) -> vaddr`：**文件映射**（A1，只读）。
+///
+/// 内核 ABI（`SYS_MEMORY_MAP` 的扩展位；`SyscallFrame` 只捕获 a1..a5，故偏移走 a3）：
+///   a1 = size　a2 = 0（非 shm）　a3 = 文件偏移（须 4KiB 对齐）
+///   a4 = prot　a5 = fd（非 0 触发文件分支）
+///
+/// **语义**：页由内核文件页缓存持有，跨映射（含跨进程）复用同一批物理帧；
+/// 调用方**不拥有**这些帧，`munmap` 只清 PTE。
+///
+/// **只读**：`prot` 含写位时内核如实返回 `NotSupported`——要可写语义需要 COW，
+/// 那是下一阶段（A2 的写段仍走匿名拷贝）。
+pub fn mmap_file(fd: u64, offset: u64, size: u64, prot: u64) -> Result<u64, Error> {
+    crate::syscall::call(SYS_MEMORY_MAP, [size, 0, offset, prot, fd, 0])
+}
+
 /// `mmap_prot(size, prot)`：带权限的匿名映射（3P4-4）。
 ///
 /// W^X 由内核**单点**拒绝（写+执行同页 → InvalidParam）；本层不预检——让拒绝来自权威处，
