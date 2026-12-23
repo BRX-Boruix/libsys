@@ -13,6 +13,10 @@
 
 use crate::error::Error;
 use crate::nr::{SYS_TASK_SET_FS_BASE, SYS_TASK_THREAD_JOIN, SYS_TASK_THREAD_SPAWN};
+/// `get_fs_base`：回读当前线程的 `IA32_FS_BASE`（内核 `TASK | 0x10`）。
+pub fn get_fs_base() -> Result<u64, Error> {
+    crate::syscall::call(crate::nr::domain::TASK | 0x10, [0, 0, 0, 0, 0, 0])
+}
 /// `thread_spawn(entry, user_stack_top) -> tid`：在调用方线程组（组长 = 调用方自身
 /// 进程）内派生一个同组新线程并运行于 `entry`，使用用户态已 mmap 的独立栈
 /// （栈顶 = `user_stack_top`）。返回新线程 tid（= 组员 pid）。
