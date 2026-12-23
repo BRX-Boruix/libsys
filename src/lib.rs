@@ -133,7 +133,7 @@ pub use process::{GroupsInfo, groups_clear, groups_get, groups_set, nice_get, ni
 pub use random::bytes as random_bytes;
 
 pub use system::info;
-pub use thread::{get_fs_base, set_fs_base, thread_exit, thread_join, thread_spawn, thread_spawn_with_starter};
+pub use thread::{set_fs_base, thread_exit, thread_join, thread_spawn, thread_spawn_with_starter};
 pub use time::{now, read_wall_clock, sleep, WallClock};
 
 pub use object::{Stream, Sync, Task, Vfs};
