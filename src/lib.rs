@@ -66,6 +66,7 @@ pub use allocator::{heap_diag, heap_diag_on};
 #[cfg(all(not(test), any(target_os = "none", target_os = "boruix")))]
 mod builtins;
 
+mod heap_layout;
 mod io;
 mod mem;
 mod object;

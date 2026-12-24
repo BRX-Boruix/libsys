@@ -186,27 +186,33 @@ fn grow_user_heap(heap: &mut Heap<32>, layout: &Layout) -> bool {
     let Ok(cur_brk) = crate::mem::brk(0) else {
         return false;
     };
-    let need = layout.size().max(4096);
-    // 每次至少增长 64KB 或 2 倍所需大小，减少频繁 syscall
-    let grow_size = (need * 2).max(64 * 1024);
-    // 4KB 对齐
-    let grow_size_aligned = (grow_size + 4095) & !4095;
-
-    let target_brk = cur_brk + grow_size_aligned as u64;
+    let need = layout.size().max(4096) as u64;
+    let align = layout.align().max(4096) as u64;
+    // **新增区间里必须能切出「够大且正确对齐」的块**（2026-12-24 定位并修掉的真根因）。
+    //
+    // `buddy_system_allocator` 只在**按 2 的幂对齐**的边界上切块。旧实现只做 4 KiB 对齐、
+    // 增长 `need * 2`，于是「请求大于区间里能切出的最大块」时就永远满足不了——加多少都白加：
+    //
+    //   实测（debug rtld）：请求 141852 B，断点 `0x1000f7000` 起了 286720 B 的区间，起点不是
+    //   256 KiB 对齐 ⇒ 最多切出 128 KiB 块 < 141852 ⇒ 重试 4 次（白加 1.1 MB）仍然 OOM。
+    //   换成 release rtld 时初始断点恰好落在能切 256 KiB 的位置，于是看起来像「编小点就好了」。
+    //
+    // 纯策略与那条不变量放在 `crate::heap_layout`（宿主可测），这里只做 syscall 的活。
+    let (start, target_brk) = crate::heap_layout::grow_plan(cur_brk, need, align);
     let Ok(new_brk) = crate::mem::brk(target_brk) else {
         return false;
     };
-    if new_brk <= cur_brk {
+    if new_brk <= start {
+        // 断点没越过**对齐后的起点**：这一段什么都登记不了，如实算失败（别谎报成功）。
         return false;
     }
-    let actual_grow = (new_brk - cur_brk) as usize;
+    let actual_grow = (new_brk - start) as usize;
     // buddy_system_allocator 要求 start 对齐到至少 32 字节且大小大于 0
-    let start = cur_brk as usize;
     let end = new_brk as usize;
     diag_brk(b'L', cur_brk, new_brk); // TEMP-DIAG
     if actual_grow >= 32 {
         unsafe {
-            heap.add_to_heap(start, end);
+            heap.add_to_heap(start as usize, end);
         }
         true
     } else {
